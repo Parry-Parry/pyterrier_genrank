@@ -1,16 +1,26 @@
-"""Compatibility facade for the pyterrier-generative namespace transition."""
+"""Top-level package for pyterrier_generative."""
 
-from rerank import LLMReRanker, PointwiseReranker, Rank1Reranker
+__version__ = '0.1.0'
 
-GenerativeRanker = LLMReRanker
-StandardRanker = LLMReRanker
+from pyterrier_generative.modelling import (
+    GenerativeRanker,
+    StandardRanker,
+    RankZephyr,
+    RankVicuna,
+    RankGPT,
+    LiT5,
+)
+from pyterrier_generative._algorithms import Algorithm
 
-__version__ = "0.0.26"
+LLMReRanker = StandardRanker
 
 __all__ = [
-    "GenerativeRanker",
-    "StandardRanker",
-    "LLMReRanker",
-    "PointwiseReranker",
-    "Rank1Reranker",
+    'GenerativeRanker',
+    'StandardRanker',
+    'LLMReRanker',
+    'RankZephyr',
+    'RankVicuna',
+    'RankGPT',
+    'LiT5',
+    'Algorithm',
 ]
