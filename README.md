@@ -7,10 +7,12 @@ The [PyTerrier🐕](https://github.com/terrier-org/pyterrier) Plugin for listwis
 like [RankGPT](https://aclanthology.org/2023.emnlp-main.923/), [RankVicuna](https://arxiv.org/abs/2309.15088), [RankZephyr](https://arxiv.org/abs/2312.02724), [RankLLama](https://arxiv.org/abs/2310.08319). A PyTerrier wrapper over the implementation available
 at [RankLLM](https://github.com/castorini/rank_llm), [Rank1](https://github.com/orionw/rank1). 
 
+> Transition note: the project is moving from `pyterrier_genrank` / `rerank` toward `pyterrier-generative` / `pyterrier_generative`.
+
 ### Installation
 
 ```bash
-pip install --upgrade git+https://github.com/emory-irlab/pyterrier_genrank.git
+pip install --upgrade git+https://github.com/Parry-Parry/pyterrier_genrank.git
 ```
 
 ### Example Usage
@@ -20,7 +22,7 @@ Since this implementation uses listwise reranking, it is used a bit differently 
 ```python
 import pyterrier as pt
 
-from rerank import LLMReRanker
+from pyterrier_generative import LLMReRanker
 
 dataset = pt.get_dataset("irds:vaswani")
 

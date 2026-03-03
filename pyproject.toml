@@ -3,14 +3,14 @@ requires = ["setuptools>=61", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pyterrier-genrerank"
-version = "0.0.25"
-description = "PyTerrier Interface for Generative Rerankers"
+name = "pyterrier-generative"
+version = "0.0.26"
+description = "PyTerrier Interface for Generative Listwise Rankers"
 readme = "README.md"
 requires-python = ">=3.6"
-authors = [{ name = "Kaustubh Dhole", email = "kaustubh.dhole@emory.edu" }]
-keywords = [ "information retrieval", "large language models", "generative reranking"]
-urls = { "homepage" = "https://github.com/emory-irlab/pyterrier_genrank" }
+authors = [{ name = "Andrew Parry", email = "a.parry.1@research.gla.ac.uk" }]
+keywords = [ "information retrieval", "large language models", "generative ranking"]
+urls = { "homepage" = "https://github.com/Parry-Parry/pyterrier-generative" }
 dynamic = ["dependencies"]
 
 [tool.setuptools.dynamic]
