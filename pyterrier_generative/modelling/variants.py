@@ -25,6 +25,7 @@ class _GenerativeRanker(GenerativeRanker, metaclass=Variants):
         prompt: Union[str, callable] = RANKPROMPT,
         system_prompt: str = "",
         algorithm: Algorithm = Algorithm.SLIDING_WINDOW,
+        context_size: int = 4096,
         window_size: int = 20,
         stride: int = 10,
         buffer: int = 20,
@@ -43,7 +44,6 @@ class _GenerativeRanker(GenerativeRanker, metaclass=Variants):
         truncate_docs: bool = False,
         max_prompt_length: Optional[int] = None,
         truncate_tokens_per_iter: int = 50,
-        truncate_max_iters: int = 100,
     ):
         """
         Initialize StandardRanker with the specified model.
@@ -53,6 +53,7 @@ class _GenerativeRanker(GenerativeRanker, metaclass=Variants):
             prompt: Prompt template (Jinja2 string or callable)
             system_prompt: System prompt for the model
             algorithm: Ranking algorithm to use
+            context_size: Model context window in tokens (default 4096)
             window_size: Size of ranking window
             stride: Stride for sliding window
             buffer: Buffer size for tdpart
@@ -70,7 +71,6 @@ class _GenerativeRanker(GenerativeRanker, metaclass=Variants):
             truncate_docs: Enable document truncation for long prompts
             max_prompt_length: Max prompt length in tokens (None=use backend)
             truncate_tokens_per_iter: Tokens to remove per doc per iteration
-            truncate_max_iters: Max truncation iterations
         """
 
         # Use first variant as default if no model_id provided
@@ -99,20 +99,30 @@ class _GenerativeRanker(GenerativeRanker, metaclass=Variants):
         # Select and initialize backend
         if backend == 'vllm':
             from pyterrier_rag.backend import VLLMBackend
+            # Default generation args for ranking (greedy decoding)
+            default_generation_args = {'temperature': 0.0}
+            if generation_args:
+                default_generation_args.update(generation_args)
             backend_instance = VLLMBackend(
                 model_id=model_id,
                 model_args=model_args or {},
-                generation_args=generation_args,
+                generation_args=default_generation_args,
+                max_input_length=context_size,
                 max_new_tokens=max_new_tokens,
                 verbose=verbose,
                 **extra_kwargs,
             )
         elif backend == 'hf':
             from pyterrier_rag.backend import HuggingFaceBackend
+            # Default generation args for ranking (greedy decoding)
+            default_generation_args = {'do_sample': False}
+            if generation_args:
+                default_generation_args.update(generation_args)
             backend_instance = HuggingFaceBackend(
                 model_id=model_id,
                 model_args=model_args or {},
-                generation_args=generation_args,
+                generation_args=default_generation_args,
+                max_input_length=context_size,
                 max_new_tokens=max_new_tokens,
                 device=device,
                 verbose=verbose,
@@ -120,9 +130,14 @@ class _GenerativeRanker(GenerativeRanker, metaclass=Variants):
             )
         elif backend == 'openai':
             from pyterrier_rag.backend import OpenAIBackend
+            # Default generation args for ranking (greedy decoding)
+            default_generation_args = {'temperature': 0.0}
+            if generation_args:
+                default_generation_args.update(generation_args)
             backend_instance = OpenAIBackend(
                 model_id=model_id,
-                generation_args=generation_args,
+                generation_args=default_generation_args,
+                max_input_length=context_size,
                 max_new_tokens=max_new_tokens,
                 verbose=verbose,
                 **extra_kwargs,
@@ -145,7 +160,6 @@ class _GenerativeRanker(GenerativeRanker, metaclass=Variants):
             truncate_docs=truncate_docs,
             max_prompt_length=max_prompt_length,
             truncate_tokens_per_iter=truncate_tokens_per_iter,
-            truncate_max_iters=truncate_max_iters,
         )
 
         self.backend_type = backend

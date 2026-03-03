@@ -1,21 +1,30 @@
 [build-system]
-requires = ["setuptools>=61", "wheel"]
+requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyterrier-generative"
-version = "0.0.26"
-description = "PyTerrier Interface for Generative Listwise Rankers"
+description = "PyTerrier Integration for Generative Rankers"
 readme = "README.md"
-requires-python = ">=3.6"
-authors = [{ name = "Andrew Parry", email = "a.parry.1@research.gla.ac.uk" }]
-keywords = [ "information retrieval", "large language models", "generative ranking"]
-urls = { "homepage" = "https://github.com/Parry-Parry/pyterrier-generative" }
-dynamic = ["dependencies"]
+authors = [
+    {name = "Andrew Parry", email = "a.parry.1@research.gla.ac.uk"},
+]
+classifiers = [
+  "Programming Language :: Python",
+  "Operating System :: OS Independent",
+  "Topic :: Text Processing",
+  "Topic :: Text Processing :: Indexing",
+]
+requires-python = ">=3.10"
+dynamic = ["version", "dependencies"]
 
 [tool.setuptools.dynamic]
+version = {attr = "pyterrier_generative.__version__"}
 dependencies = {file = ["requirements.txt"]}
 
 [tool.setuptools.packages.find]
-where = ["."]
-exclude = ["tests*"]
+exclude = ["tests"]
+
+[project.urls]
+Repository = "https://github.com/Parry-Parry/pyterrier-generative"
+"Bug Tracker" = "https://github.com/Parry-Parry/pyterrier-generative/issues"

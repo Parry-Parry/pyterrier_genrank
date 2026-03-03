@@ -1,103 +1,342 @@
-![](https://img.shields.io/badge/PRs-welcome-brightgreen)
-<img src="https://img.shields.io/badge/Version-1.0-lightblue.svg" alt="Version">
-![Python version](https://img.shields.io/badge/lang-python-important)
-![License: Apache](https://img.shields.io/badge/License-Apache2.0-yellow.svg)
+# 🤖 PyTerrier Generative
 
-The [PyTerrier🐕](https://github.com/terrier-org/pyterrier) Plugin for listwise, pointwise and reasoning based (long CoT) generative rerankers
-like [RankGPT](https://aclanthology.org/2023.emnlp-main.923/), [RankVicuna](https://arxiv.org/abs/2309.15088), [RankZephyr](https://arxiv.org/abs/2312.02724), [RankLLama](https://arxiv.org/abs/2310.08319). A PyTerrier wrapper over the implementation available
-at [RankLLM](https://github.com/castorini/rank_llm), [Rank1](https://github.com/orionw/rank1). 
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
+[![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
+[![PyTerrier](https://img.shields.io/badge/PyTerrier-Compatible-orange)](https://github.com/terrier-org/pyterrier)
 
-> Transition note: the project is moving from `pyterrier_genrank` / `rerank` toward `pyterrier-generative` / `pyterrier_generative`.
+Generative **listwise ranking** with [PyTerrier](https://github.com/terrier-org/pyterrier).
+PyTerrier Generative supports the use of generative rankers and list-wise algorithms.
 
-### Installation
+## 📘 Overview
 
+**PyTerrier Generative** provides:
+- **Pre-configured rankers**: RankZephyr, RankVicuna, RankGPT, LiT5.
+- **Flexible algorithms**: Sliding window, single window, top-down partitioning, setwise.
+- **Efficient batching**: Automatic batching of ranking windows.
+- **Customizable prompts**: Jinja2 templates or Python callables.
+- **Multiple backends**: vLLM, HuggingFace Transformers, OpenAI.
+
+## 🚀 Getting Started
+
+### Install from PyPI
 ```bash
-pip install --upgrade git+https://github.com/Parry-Parry/pyterrier_genrank.git
+pip install pyterrier-generative
 ```
 
-### Example Usage
+### Install from source
+```bash
+git clone https://github.com/Parry-Parry/pyterrier-generative.git
+cd pyterrier-generative
+pip install -e .
+```
 
-Since this implementation uses listwise reranking, it is used a bit differently than other rerankers.
-
+### Quick Example
 ```python
 import pyterrier as pt
+from pyterrier_generative import RankZephyr
 
-from pyterrier_generative import LLMReRanker
+pt.init()
 
-dataset = pt.get_dataset("irds:vaswani")
+# Create ranker
+ranker = RankZephyr.v1(window_size=20)
 
-bm25 = pt.terrier.Retriever.from_dataset("vaswani", "terrier_stemmed", wmodel="BM25")
-llm_reranker = LLMReRanker("castorini/rank_vicuna_7b_v1")
-
-genrank_pipeline = bm25 % 100 >> pt.text.get_text(dataset, 'text') >> llm_reranker
-
-genrank_pipeline.search('best places to have Indian food')
+# Use in pipeline
+pipeline = pt.BatchRetrieve(index) % 100 >> ranker
+results = pipeline.search("machine learning")
 ```
-The resulting pipeline looks as follows:
-![Example pipeline diagram](pipeline.png)
 
-If you want to use RankGPT, ensure that you have your [api key set in an environment file](rerank/api_keys.py). Then load the reranker with the OpenAI model string.
+## 🎯 Pre-configured Rankers
+
+### RankZephyr
 ```python
-llm_reranker = LLMReRanker("gpt-35-turbo-1106", use_azure_openai=True)
-```
+from pyterrier_generative import RankZephyr
 
-We recently added functionality for pointwise reranker RankLLama and reasoning based rerankers Rank1 too:
+# Use default variant
+ranker = RankZephyr(window_size=20)
+
+# Or specify algorithm and parameters
+ranker = RankZephyr(
+    algorithm=Algorithm.SLIDING_WINDOW,
+    window_size=20,
+    stride=10
+)
+```
+**Variants**: `v1` → `castorini/rank_zephyr_7b_v1_full`
+**Backend**: vLLM (default), HuggingFace
+
+### RankVicuna
 ```python
-from rerank import PointwiseReranker
-llm_reranker = PointwiseReranker('castorini/rankllama-v1-7b-lora-passage')
+from pyterrier_generative import RankVicuna
+
+ranker = RankVicuna(window_size=20)
 ```
+**Variants**: `v1` → `castorini/rank_vicuna_7b_v1`
+**Backend**: vLLM (default), HuggingFace
+
+### RankGPT
+```python
+from pyterrier_generative import RankGPT
+
+# Use GPT-3.5 (default)
+ranker = RankGPT.gpt35(api_key="sk-...")
+
+# Or GPT-4
+ranker = RankGPT.gpt4(api_key="sk-...")
+```
+**Variants**: `gpt35`, `gpt35_16k`, `gpt4`, `gpt4_turbo`
+**Backend**: OpenAI
+
+### LiT5
+```python
+from pyterrier_generative import LiT5
+
+ranker = LiT5(
+    model_path='castorini/LiT5-Distill-large',
+    window_size=20
+)
+```
+**Architecture**: Fusion-in-Decoder (FiD)
+**Backend**: PyTerrier-T5
+
+## ⚙️ Custom Rankers
+
+Build your own ranker with custom prompts and backends, you can find more details on backends in PyTerrier RAG:
 
 ```python
-from rerank import Rank1Reranker
-llm_reranker = Rank1Reranker("jhu-clsp/rank1-7b")
+from pyterrier_generative import GenerativeRanker, Algorithm
+from pyterrier_rag.backend.vllm import VLLMBackend
+
+# Create custom backend
+backend = VLLMBackend(
+    model_id="meta-llama/Llama-3-8B-Instruct",
+    max_new_tokens=100
+)
+
+# Custom Jinja2 prompt
+prompt = """
+Rank these passages for: {{ query }}
+
+{% for p in passages %}
+[{{ loop.index }}] {{ p }}
+{% endfor %}
+
+Ranking:
+"""
+
+# Create ranker
+ranker = GenerativeRanker(
+    model=backend,
+    prompt=prompt,
+    algorithm=Algorithm.SLIDING_WINDOW,
+    window_size=20,
+    stride=10
+)
 ```
 
 
 
-The LLMReRanker function can take any 🤗HuggingFace model id. It has been tested using the following two reranking models
-for TREC-DL 2019:
+## 🔄 Ranking Algorithms
 
-| Model                                   | nDCG@10 |
-|-----------------------------------------|---------|
-| BM25                                    | .48     |
-| BM25 + rank_vicuna_7b_v1                | .67     |
-| BM25 + rank_zephyr_7b_v1_full           | .71     |
-| BM25 + gpt-35-turbo-1106                | .66     |
-| BM25 + gpt-4-turbo-0409                 | .71     |
-| BM25 + gpt-4o-mini                      | .71     |
-| BM25 + Llama-Spark (8B zero-shot)       | .61     |
-
-Read the paper for detailed results [here](PyTerrier_GenRank_Paper.pdf). 
-
-See [this notebook](examples/trecdl2019.ipynb) for an example of how to run experiments like this.
-
-The [reranker interface](rerank/__init__.py) takes additional parameters that could be modified.
+### Sliding Window
+Processes documents in overlapping windows, refining rankings iteratively.
 
 ```python
-llm_reranker = LLMReRanker(model_path="castorini/rank_vicuna_7b_v1", 
-                           num_few_shot_examples=0,
-                           top_k_candidates=100,
-                           window_size=20,
-                           shuffle_candidates=False,
-                           print_prompts_responses=False, step_size=10, variable_passages=True,
-                           system_message='You are RankLLM, an intelligent assistant that can rank passages based on their relevancy to the query.',
-                           prefix_instruction_fn=lambda num, query: f"I will provide you with {num} passages, each indicated by number identifier []. \nRank the passages based on their relevance to query: {query}.",
-                           suffix_instruction_fn=lambda num, query: f"Search Query: {query}. \nRank the {num} passages above. You should rank them based on their relevance to the search query. The passages should be listed in descending order using identifiers. The most relevant passages should be listed first. The output format should be [] > [], e.g., [1] > [2]. Only response the ranking results, do not say any word or explain.",
-                           prompt_mode: PromptMode = PromptMode.RANK_GPT,
-                           context_size: int = 4096,
-                           num_gpus = 1,
-                           text_key = 'text',
-                           use_azure_openai = False)
+ranker = RankZephyr(
+    algorithm=Algorithm.SLIDING_WINDOW,
+    window_size=20,   # Documents per window
+    stride=10         # Window overlap
+)
+```
+**Best for**: Exhaustive Search
+**Complexity**: O(n/stride) windows
+
+### Top-Down Partitioning
+Recursively partitions documents around pivot elements.
+
+```python
+ranker = RankZephyr(
+    algorithm=Algorithm.TDPART,
+    window_size=20,
+    buffer=20,
+    cutoff=10,
+    max_iters=100
+)
+```
+**Best for**: Efficient Top-k Search
+**Complexity**: O(log n) windows (best case)
+
+### Single Window
+Ranks top-k documents in one pass.
+
+```python
+ranker = RankZephyr(
+    algorithm=Algorithm.SINGLE_WINDOW,
+    window_size=20    # Top-k to rank
+)
+```
+**Best for**: Small candidate sets, speed-critical applications
+**Complexity**: O(1) window
+
+### Setwise
+Pairwise comparison using heapsort.
+
+```python
+ranker = RankZephyr(
+    algorithm=Algorithm.SETWISE,
+    k=10              # Top-k to extract
+)
+```
+**Best for**: High-precision top-k ranking
+**Complexity**: O(n log k) comparisons
+
+## Backend Selection
+
+**vLLM** (fastest for local models):
+```python
+ranker = RankZephyr(backend='vllm')  # Default
 ```
 
-### Reference
+**HuggingFace** (maximum compatibility):
+```python
+ranker = RankZephyr(backend='hf')
+```
+
+**OpenAI** (no local GPU needed):
+```python
+ranker = RankGPT.gpt35(api_key="...")
+```
+
+## 🔌 PyTerrier Integration
+
+### Basic Re-ranking
+```python
+import pyterrier as pt
+from pyterrier_generative import RankZephyr
+
+bm25 = pt.BatchRetrieve(index)
+ranker = RankZephyr(window_size=20)
+
+pipeline = bm25 % 100 >> ranker
+results = pipeline.search("information retrieval")
+```
+
+### Multi-stage Pipeline
+```python
+from pyterrier_generative import RankGPT
+
+# Three-stage ranking: BM25 → Dense → Generative
+pipeline = (
+    bm25 % 1000
+    >> dense_ranker % 100
+    >> RankGPT.gpt35(api_key="...")
+)
+```
+
+### Comparative Evaluation
+```python
+from pyterrier_generative import RankZephyr, RankVicuna
+
+rankers = {
+    "BM25": bm25,
+    "BM25 >> RankZephyr": bm25 % 100 >> RankZephyr(),
+    "BM25 >> RankVicuna": bm25 % 100 >> RankVicuna(),
+}
+
+pt.Experiment(rankers, topics, qrels, eval_metrics=["map", "ndcg_cut_10"])
+```
+
+## 🎨 Advanced Features
+
+### System Prompts (for chat models)
+```python
+from pyterrier_generative import GenerativeRanker
+
+ranker = GenerativeRanker(
+    model=backend,
+    system_prompt="You are an expert search engine. Rank documents by relevance.",
+    prompt="Query: {{ query }}\n...",
+    algorithm=Algorithm.SLIDING_WINDOW
+)
+```
+
+### Custom Generation Parameters
+```python
+from pyterrier_rag.backend.vllm import VLLMBackend
+
+backend = VLLMBackend(
+    model_id="castorini/rank_zephyr_7b_v1_full",
+    max_new_tokens=100,
+    generation_args={
+        'temperature': 0.0,
+        'top_p': 1.0,
+        'max_tokens': 100
+    }
+)
+```
+
+## 📊 How It Works
+
+### Listwise Ranking
+Traditional pointwise/pairwise rankers score documents independently or in pairs. **Listwise ranking** considers all documents together:
+
+```
+Input:  Query + [Doc1, Doc2, ..., DocN]
+Model:  "Rank these documents: 3, 1, 5, 2, 4"
+Output: Reordered documents by LLM preference
+```
+
+### Sliding Window Algorithm
+For large document sets, sliding windows enable manageable ranking:
+
+```
+Documents: [D1, D2, D3, ..., D100]
+
+Window 1: [D1...D20]  → Rank → [D5, D2, D8, ...]
+Window 2: [D11...D30] → Rank → [D15, D12, D18, ...]
+Window 3: [D21...D40] → Rank → [D25, D22, D28, ...]
+...
+
+Final: Merge rankings → [D5, D15, D25, D2, ...]
+```
+
+## 🔬 Research
+
+If you use PyTerrier Generative in your research, please cite:
+
 ```bibtex
-@software{Dhole_PyTerrier_Genrank,
-    author = {Dhole, Kaustubh},
-    license = {Apache-2.0},
-    institution = {Emory University},
-    title = {{PyTerrier-GenRank: The PyTerrier Plugin for Reranking with Large Language Models}},
-    url = {https://github.com/emory-irlab/pyterrier_genrank},
-    year = {2024}
+@software{pyterrier_generative,
+  title = {PyTerrier Generative: Listwise Ranking with Large Language Models},
+  author = {Parry, Andrew},
+  year = {2025},
+  url = {https://github.com/Parry-Parry/pyterrier-generative}
 }
 ```
+
+## 👥 Authors
+
+- [Andrew Parry](mailto:a.parry.1@research.gla.ac.uk) - University of Glasgow
+
+## 🤝 Contributing
+
+Contributions welcome! Please:
+
+1. Fork the repository
+2. Create a feature branch
+3. Add tests for new features
+4. Ensure all tests pass (`pytest`)
+5. Submit a pull request
+
+## 🧾 Version History
+
+| Version | Date       | Changes                                        |
+|--------:|------------|------------------------------------------------|
+|     0.1.5 | 2026-02-06 | Improve argument parity with other packages |
+|     0.1.4 | 2026-01-30 | Make truncation default, Improve parity with other packages |
+|     0.1.3 | 2025-12-22 | Allow Truncation of Documents |
+|     0.1.2 | 2025-12-17 | Bug Fixes |
+|     0.1.1 | 2025-12-14 | Bug Fixes |
+|     0.1 | 2025-12-14 | Initial release with batching and 4 algorithms |
+
+## 📄 License
+
+This project is licensed under the **MIT License** — see the [LICENSE](./LICENSE) file for details.

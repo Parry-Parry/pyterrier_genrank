@@ -1,6 +1,6 @@
 """Top-level package for pyterrier_generative."""
 
-__version__ = '0.1.0'
+__version__ = '0.1.5'
 
 from pyterrier_generative.modelling import (
     GenerativeRanker,
@@ -12,12 +12,9 @@ from pyterrier_generative.modelling import (
 )
 from pyterrier_generative._algorithms import Algorithm
 
-LLMReRanker = StandardRanker
-
 __all__ = [
     'GenerativeRanker',
     'StandardRanker',
-    'LLMReRanker',
     'RankZephyr',
     'RankVicuna',
     'RankGPT',
